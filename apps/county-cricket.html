@@ -566,7 +566,7 @@ const resultChip = (o) => `<span class="chip ${o === 'won' ? 'W' : o === 'lost' 
 const teamLink = (t) => `<a href="#/team/${encodeURIComponent(t)}">${esc(t)}</a>`;
 const playerLink = (id, name) => `<a href="#/player/${encodeURIComponent(id)}">${esc(name)}</a>`;
 const matchLink = (id, text) => `<a href="#/match/${encodeURIComponent(id)}">${text}</a>`;
-const extLink = (url) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="On ESPNcricinfo">↗</a>` : '';
+const extLink = (url) => /^https?:\/\//i.test(url ?? '') ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="On ESPNcricinfo">↗</a>` : '';
 
 /* ---------- pages ---------- */
 async function pageSeason(r, { alive, signal }) {
@@ -592,7 +592,7 @@ async function pageSeason(r, { alive, signal }) {
         ? emptyBox(`No ${stageLabel(season, st)} matches are held for ${season}.`)
         : `<p class="sub">Ranked by wins, then draws. Not the official points table: bonus points and over-rate penalties are not in the data.</p>
            <table><thead><tr><th></th><th>County</th><th class="n">P</th><th class="n">W</th><th class="n">D</th><th class="n">L</th>${res.rows.some(x => x.tied) ? '<th class="n">T</th>' : ''}<th class="n" title="Wins by an innings">Inns</th><th>Record</th></tr></thead><tbody>
-           ${res.rows.map((t, i) => `<tr class="row" data-table-row="${esc(t.team)}" onclick="location.hash='#/team/${encodeURIComponent(t.team)}/${season}'"><td class="rank">${i + 1}</td><td class="who">${teamLink(t.team)}</td><td class="n">${t.played}</td><td class="n">${t.won}</td><td class="n">${t.drawn}</td><td class="n">${t.lost}</td>${res.rows.some(x => x.tied) ? `<td class="n">${t.tied}</td>` : ''}<td class="n dim">${t.wonByInnings}</td><td>${wdl(t.won, t.drawn, t.lost, t.tied)}</td></tr>`).join('')}
+           ${res.rows.map((t, i) => `<tr class="row" data-table-row="${esc(t.team)}" data-go="${esc(`#/team/${encodeURIComponent(t.team)}/${season}`)}"><td class="rank">${i + 1}</td><td class="who">${teamLink(t.team)}</td><td class="n">${t.played}</td><td class="n">${t.won}</td><td class="n">${t.drawn}</td><td class="n">${t.lost}</td>${res.rows.some(x => x.tied) ? `<td class="n">${t.tied}</td>` : ''}<td class="n dim">${t.wonByInnings}</td><td>${wdl(t.won, t.drawn, t.lost, t.tied)}</td></tr>`).join('')}
            </tbody></table>${legendWDL}`);
     })),
     view('SeasonBatting', { season, limit: 10 }, opts).then(res => {
@@ -665,7 +665,7 @@ async function pageLeaders(r, { alive, signal }, kind) {
       sortable(box.querySelector('[data-leaders-table]'), res.rows, rows => `<table><thead><tr><th></th><th data-sort="player" data-dir="asc">Player</th><th>County</th>
         ${bat ? h('matches', 'M') + h('innings', 'I') + h('notOuts', 'NO') + h('runs', 'Runs') + h('highScore', 'HS') + h('average', 'Avg') + h('balls', 'BF') + h('strikeRate', 'SR') + h('fours', '4s') + h('sixes', '6s') + h('hundreds', '100') + h('fifties', '50')
              : h('matches', 'M') + h('innings', 'I') + h('balls', 'Overs') + h('maidens', 'Mdns') + h('runs', 'Runs') + h('wickets', 'Wkts') + h('bestWickets', 'BB') + h('average', 'Avg', 'asc') + h('economy', 'Econ', 'asc') + h('strikeRate', 'SR', 'asc') + h('fiveFors', '5w')}
-        </tr></thead><tbody>${rows.map((p, i) => `<tr class="row" data-${bat ? 'bat' : 'bowl'}-row="${esc(p.playerId)}" onclick="location.hash='#/player/${encodeURIComponent(p.playerId)}'"><td class="rank">${i + 1}</td><td class="who">${playerLink(p.playerId, p.player)}</td><td class="team">${esc(p.teams.join(', '))}</td>
+        </tr></thead><tbody>${rows.map((p, i) => `<tr class="row" data-${bat ? 'bat' : 'bowl'}-row="${esc(p.playerId)}" data-go="${esc(`#/player/${encodeURIComponent(p.playerId)}`)}"><td class="rank">${i + 1}</td><td class="who">${playerLink(p.playerId, p.player)}</td><td class="team">${esc(p.teams.join(', '))}</td>
         ${bat ? `<td class="n">${p.matches}</td><td class="n">${p.innings}</td><td class="n">${p.notOuts}</td><td class="n"><b>${fmt(p.runs)}</b></td><td class="n">${hs(p.highScore, p.highScoreNotOut)}</td><td class="n">${dec(p.average)}</td><td class="n">${fmt(p.balls)}</td><td class="n">${dec(p.strikeRate)}</td><td class="n">${p.fours}</td><td class="n">${p.sixes}</td><td class="n">${p.hundreds}</td><td class="n">${p.fifties}</td>`
               : `<td class="n">${p.matches}</td><td class="n">${p.innings}</td><td class="n">${p.overs}</td><td class="n">${p.maidens}</td><td class="n">${fmt(p.runs)}</td><td class="n"><b>${p.wickets}</b></td><td class="n">${figs(p.bestWickets, p.bestRuns)}</td><td class="n">${dec(p.average)}</td><td class="n">${dec(p.economy)}</td><td class="n">${dec(p.strikeRate, 1)}</td><td class="n">${p.fiveFors}</td>`}
         </tr>`).join('')}</tbody></table>`, bat ? 'runs' : 'wickets');
@@ -704,7 +704,7 @@ async function pageTeam(r, { alive, signal }) {
   const tot = seasons.rows.reduce((a, s) => ({ played: a.played + s.played, won: a.won + s.won, drawn: a.drawn + s.drawn, lost: a.lost + s.lost, tied: a.tied + s.tied }), { played: 0, won: 0, drawn: 0, lost: 0, tied: 0 });
   $('#tseasons').innerHTML = `<h2><small>County</small>${esc(team)}</h2><p class="sub">${tot.played} matches since ${seasons.rows[seasons.rows.length - 1].season}: won ${tot.won}, drawn ${tot.drawn}, lost ${tot.lost}${tot.tied ? `, tied ${tot.tied}` : ''}.</p>${wdl(tot.won, tot.drawn, tot.lost, tot.tied)}${legendWDL}
     <table style="margin-top:10px"><thead><tr><th>Season</th><th>Level</th><th class="n">P</th><th class="n">W</th><th class="n">D</th><th class="n">L</th><th>Record</th></tr></thead><tbody>
-    ${seasons.rows.map(s => `<tr class="row" data-team-season="${s.season}" onclick="location.hash='#/team/${encodeURIComponent(team)}/${s.season}'"><td class="num">${s.season}</td><td class="dim">${esc(s.stageName)}</td><td class="n">${s.played}</td><td class="n">${s.won}</td><td class="n">${s.drawn}</td><td class="n">${s.lost}</td><td>${wdl(s.won, s.drawn, s.lost, s.tied)}</td></tr>`).join('')}</tbody></table>`;
+    ${seasons.rows.map(s => `<tr class="row" data-team-season="${s.season}" data-go="${esc(`#/team/${encodeURIComponent(team)}/${s.season}`)}"><td class="num">${s.season}</td><td class="dim">${esc(s.stageName)}</td><td class="n">${s.played}</td><td class="n">${s.won}</td><td class="n">${s.drawn}</td><td class="n">${s.lost}</td><td>${wdl(s.won, s.drawn, s.lost, s.tied)}</td></tr>`).join('')}</tbody></table>`;
   const others = teams.filter(t => t.team !== team);
   $('#h2h').innerHTML = `<h2><small>Head to head</small>Against another county</h2><p class="sub">Every Championship meeting since 2014.</p>
     <div class="controls"><label>Opponent<select data-h2h-select><option value="">Choose a county</option>${others.map(t => `<option value="${esc(t.team)}" ${t.team === r.opp ? 'selected' : ''}>${esc(t.team)}</option>`).join('')}</select></label></div><div id="h2hbody"></div>`;
@@ -726,7 +726,7 @@ async function pageTeam(r, { alive, signal }) {
     <div class="controls"><label>Season<select data-results-season>${seasons.rows.map(s => `<option value="${s.season}" ${s.season === season ? 'selected' : ''}>${s.season} · ${esc(s.stageName)}</option>`).join('')}</select></label>
     <div class="form" style="align-self:center" data-form>${results.rows.slice().reverse().map(m => resultChip(m.outcome)).join('')}</div></div>${warnBox(results.warnings)}` +
     (results.rows.length ? `<table><thead><tr><th></th><th>Date</th><th>Opponent</th><th>Venue</th><th>Result</th><th></th></tr></thead><tbody>
-      ${results.rows.map(m => `<tr class="row" data-result-row="${esc(m.matchId)}" onclick="location.hash='#/match/${encodeURIComponent(m.matchId)}'"><td>${resultChip(m.outcome)}</td><td class="nowrap">${dateFmt(m.date)}</td><td class="who">${teamLink(m.opponent)}</td><td class="dim">${esc(m.venue)}</td><td>${m.outcome === 'drawn' ? 'Match drawn' : m.outcome === 'tied' ? 'Match tied' : `${m.outcome === 'won' ? esc(team) : esc(m.opponent)} won by ${esc(m.margin)}`}</td><td>${matchLink(m.matchId, 'Scorecard')} ${extLink(m.url)}</td></tr>`).join('')}</tbody></table>` : emptyBox(`No ${season} matches are held for ${team}.`));
+      ${results.rows.map(m => `<tr class="row" data-result-row="${esc(m.matchId)}" data-go="${esc(`#/match/${encodeURIComponent(m.matchId)}`)}"><td>${resultChip(m.outcome)}</td><td class="nowrap">${dateFmt(m.date)}</td><td class="who">${teamLink(m.opponent)}</td><td class="dim">${esc(m.venue)}</td><td>${m.outcome === 'drawn' ? 'Match drawn' : m.outcome === 'tied' ? 'Match tied' : `${m.outcome === 'won' ? esc(team) : esc(m.opponent)} won by ${esc(m.margin)}`}</td><td>${matchLink(m.matchId, 'Scorecard')} ${extLink(m.url)}</td></tr>`).join('')}</tbody></table>` : emptyBox(`No ${season} matches are held for ${team}.`));
   $('[data-results-season]').addEventListener('change', e => { location.hash = `#/team/${encodeURIComponent(team)}/${e.target.value}${r.opp ? '/' + encodeURIComponent(r.opp) : ''}`; });
 }
 
@@ -938,6 +938,8 @@ async function boot() {
     if (!app.seasons.length) { main.innerHTML = warnBox(res.warnings) + emptyBox('The county-cricket realm holds no seasons yet: its reference data has not been seeded.'); return; }
     app.latest = app.seasons[0].season;
   } catch (e) { main.innerHTML = errorBox(e); return; }
+  /* A table row opens its page. The address is read from the row, never written into a script. */
+  main.addEventListener('click', e => { const row = e.target.closest('tr[data-go]'); if (row) location.hash = row.dataset.go; });
   window.addEventListener('hashchange', nav);
   nav();
 }

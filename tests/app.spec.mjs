@@ -240,3 +240,46 @@ test("the Twelfth Man answers through the agent endpoint, keeps the conversation
   /* the browser logs the deliberate 404 as a failed resource; nothing else may be logged */
   expect(errors.filter(e => !/404/.test(e))).toEqual([]);
 });
+
+/* A name that ends a quoted script string and calls a function, made only of characters an address leaves as they are. */
+const QUOTED = "x'-ran(1)-'y";
+const changed = (name, args, change) => { const k = key(name, args); return { [k]: { ...fixtures[k], data: fixtures[k].data.map((row, i) => i ? row : { ...row, ...change }) } }; };
+const withRan = (page) => page.addInitScript(() => { window.__ran = 0; window.ran = () => { window.__ran++; }; });
+const opens = async (page, row, hash) => {
+  await row.locator("td").last().click({ position: { x: 2, y: 2 } });
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe(hash);
+  expect(await page.evaluate(() => window.__ran)).toBe(0);
+};
+
+test("a row opens its page whatever its name or id holds, and nothing in it runs", async ({ page }) => {
+  await withRan(page);
+  await open(page, "", {
+    ...changed("CountyTable", { season: LATEST, stage: 1 }, { team: "King's County" }),
+    ...changed("CountyTable", { season: LATEST, stage: 2 }, { team: QUOTED }),
+    ...changed("SeasonBatting", { season: LATEST, stage: 0, team: "", minInnings: 5, limit: 50 }, { playerId: QUOTED }),
+    ...changed("TeamResults", { team: "Surrey", season: LATEST, limit: 50 }, { matchId: QUOTED, url: "javascript:ran(1)" }),
+  });
+  await opens(page, page.locator('[data-table="1"] [data-table-row]').first(), `#/team/King's%20County/${LATEST}`);
+  await page.evaluate(() => { location.hash = "#/"; });
+  await opens(page, page.locator('[data-table="2"] [data-table-row]').first(), `#/team/${QUOTED}/${LATEST}`);
+  await page.evaluate((s) => { location.hash = `#/season/${s}/batting`; }, LATEST);
+  await opens(page, page.locator("[data-bat-row]").first(), `#/player/${QUOTED}`);
+  await page.evaluate((s) => { location.hash = `#/team/Surrey/${s}`; }, LATEST);
+  await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);
+  await opens(page, page.locator("[data-result-row]").first(), `#/match/${QUOTED}`);
+});
+
+test("a season of a county with an apostrophe in its name opens from its row", async ({ page }) => {
+  await withRan(page);
+  const team = "King's County", moved = (name, args) => ({ [key(name, { ...args, team })]: fixtures[key(name, args)] });
+  const seasons = rowsOf("TeamSeasons", { team: "Surrey" }), other = seasons.map((s) => s.season).find((s) => s !== LATEST);
+  await open(page, `#/team/${encodeURIComponent(team)}/${LATEST}`, { ...moved("TeamSeasons", { team: "Surrey" }), ...moved("TeamResults", { team: "Surrey", season: LATEST, limit: 50 }) });
+  await opens(page, page.locator(`[data-team-season="${other}"]`), `#/team/King's%20County/${other}`);
+});
+
+test("a link inside a row still opens its own page", async ({ page }) => {
+  await open(page);
+  const row = page.locator('[data-table="1"] [data-table-row]').first(), team = await row.getAttribute("data-table-row");
+  await row.locator("a").first().click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe(`#/team/${encodeURIComponent(team)}`);
+});
